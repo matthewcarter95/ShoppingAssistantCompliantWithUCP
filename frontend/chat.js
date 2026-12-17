@@ -6,7 +6,7 @@ const AUTH0_CLIENT_ID = '1vykALbEbAw4ltcrTMDnnRasNllHluqK';
 // API endpoint configuration
 const API_BASE_URL = window.location.protocol === 'file:' || window.location.hostname === 'localhost'
     ? 'http://localhost:8000'
-    : 'https://gscfl7ajbg3tudkoygerso7grq0epohi.lambda-url.us-east-1.on.aws';
+    : 'https://helpshop.demo-connect.us';
 
 // ===== Global State =====
 let auth0Client = null;

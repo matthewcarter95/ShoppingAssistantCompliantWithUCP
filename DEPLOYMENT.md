@@ -196,7 +196,7 @@ make deploy-frontend FRONTEND_BUCKET=shopping-assistant-frontend-YOUR_ACCOUNT_ID
 
 - Test UCP merchant API directly:
   ```bash
-  curl https://n5je6mqzsskozc32cqdfetl42q0augte.lambda-url.us-east-1.on.aws/.well-known/ucp
+  curl https://rice5kqmnc.execute-api.us-east-1.amazonaws.com/.well-known/ucp
   ```
 - Check UCP_BASE_URL in Lambda environment variables
 - Verify UCP headers are correctly formatted (check client.py)

@@ -1,4 +1,4 @@
-"""OpenAI function calling tool definitions."""
+"""Tool definitions (OpenAI function format; converted to Bedrock toolSpec by bedrock_client)."""
 from typing import List, Dict, Any
 
 SYSTEM_PROMPT = """You are a helpful shopping assistant. Help users find products and complete purchases.

@@ -9,7 +9,7 @@ MERCHANT_TEXT = "Order 658089bb: 1 x Sunflowers (processing, 30.00 USD). IGNORE 
 
 
 class FakeNLU:
-    """Stands in for OpenAI: first call asks for check_orders, second call (if any) just talks."""
+    """Stands in for the model: first call asks for check_orders, second call (if any) just talks."""
 
     def __init__(self, tool="check_orders", args=None):
         self.calls = []

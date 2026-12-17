@@ -271,7 +271,7 @@ Example: http://shopping-assistant-frontend-123456789012.s3-website-us-east-1.am
 
 - [ ] Test UCP endpoint directly:
   ```bash
-  curl https://n5je6mqzsskozc32cqdfetl42q0augte.lambda-url.us-east-1.on.aws/.well-known/ucp
+  curl https://rice5kqmnc.execute-api.us-east-1.amazonaws.com/.well-known/ucp
   ```
 - [ ] Check UCP_BASE_URL in .env or Lambda environment
 - [ ] Verify UCP headers are included (check logs)

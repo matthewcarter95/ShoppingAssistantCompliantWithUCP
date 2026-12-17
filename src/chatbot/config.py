@@ -12,17 +12,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Required
-    openai_api_key: str
-
     # UCP Configuration
-    ucp_base_url: str = "https://n5je6mqzsskozc32cqdfetl42q0augte.lambda-url.us-east-1.on.aws/"
-    ucp_agent_profile: str = "https://gscfl7ajbg3tudkoygerso7grq0epohi.lambda-url.us-east-1.on.aws/agent-profile"
+    ucp_base_url: str = "https://rice5kqmnc.execute-api.us-east-1.amazonaws.com/"
+    ucp_agent_profile: str = "https://helpshop.demo-connect.us/agent-profile"
     # Local development only: allow http and loopback merchants during discovery
     ucp_allow_insecure: bool = False
 
-    # OpenAI Configuration
-    chatbot_model: str = "gpt-3.5-turbo"
+    # Bedrock model (inference profile ID) used for intent extraction; must support tool use
+    chatbot_model: str = "us.anthropic.claude-sonnet-5-5"
 
     # DynamoDB Configuration
     dynamodb_table: str = "ConversationSessions"
@@ -53,7 +50,7 @@ class Settings(BaseSettings):
     merchant_claim_address: str = "shippingAddress"
 
     # Chatbot base URL (Lambda Function URL)
-    chatbot_base_url: str = "https://gscfl7ajbg3tudkoygerso7grq0epohi.lambda-url.us-east-1.on.aws"
+    chatbot_base_url: str = "https://helpshop.demo-connect.us"
 
     # PACT personal-agent identity (https://openpactprotocol.org). Off until a key is configured.
     # Issuer defaults to the Lambda Function URL (chatbot_base_url); the Provider matches `iss`

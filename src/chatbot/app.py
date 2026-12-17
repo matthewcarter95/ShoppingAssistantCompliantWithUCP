@@ -18,7 +18,7 @@ from .auth.dependencies import get_current_user, get_current_user_optional
 from .webhooks import auth_router
 from .pact.routes import router as pact_router
 from .ucp.client import UCPClient, UCPError
-from .nlu.openai_client import NLUClient
+from .nlu.bedrock_client import NLUClient
 from .services.catalog_service import CatalogService
 from .services.checkout_service import CheckoutService
 from .services.payment_service import PaymentService, PointsRequest
@@ -56,7 +56,7 @@ IS_LOCAL = os.environ.get("AWS_EXECUTION_ENV") is None
 # Initialize FastAPI app
 app = FastAPI(
     title="Shopping Assistant Chatbot",
-    description="UCP-compliant shopping assistant with OpenAI NLU",
+    description="UCP-compliant shopping assistant with Bedrock NLU",
     version="0.1.0",
 )
 
@@ -190,7 +190,7 @@ async def chat(
     """
     Main chat endpoint.
 
-    Processes user messages, calls OpenAI for NLU, executes tool calls,
+    Processes user messages, calls Bedrock for NLU, executes tool calls,
     and returns assistant response with results.
 
     Supports both anonymous and authenticated users:
@@ -214,7 +214,7 @@ async def chat(
         # Add user message to history
         state.add_message("user", request.message)
 
-        # Format messages for OpenAI
+        # Format messages for the NLU model
         messages = nlu_client.format_messages(
             [{"role": m.role, "content": m.content} for m in state.messages]
         )
@@ -245,7 +245,7 @@ async def chat(
             iteration += 1
             logger.info(f"Tool calling iteration {iteration}")
 
-            # Call OpenAI. On the first call the checkout tool is forced when the
+            # Call the model. On the first call the checkout tool is forced when the
             # shopper asked to check out or is answering a question we asked.
             force = (
                 "complete_order"
@@ -661,7 +661,7 @@ async def chat(
                     logger.error(f"Tool execution error ({tool_name}): {e}", exc_info=True)
                     tool_result = f"Error: {str(e)}"
 
-                # Add tool result to messages for next OpenAI call
+                # Add tool result to messages for next model call
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tool_id,

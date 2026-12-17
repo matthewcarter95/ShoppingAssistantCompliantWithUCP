@@ -119,7 +119,7 @@ make help               # Show all commands
 
 **UCP errors**: Verify merchant API is accessible:
 ```bash
-curl https://n5je6mqzsskozc32cqdfetl42q0augte.lambda-url.us-east-1.on.aws/.well-known/ucp
+curl https://rice5kqmnc.execute-api.us-east-1.amazonaws.com/.well-known/ucp
 ```
 
 **Lambda timeout**: Increase timeout in template.yaml, redeploy

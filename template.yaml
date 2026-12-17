@@ -9,10 +9,20 @@ Globals:
     Runtime: python3.11
 
 Parameters:
-  OpenAIApiKey:
+  ChatbotModel:
     Type: String
-    Description: OpenAI API Key
-    NoEcho: true
+    Description: Bedrock inference profile ID used for intent extraction (must support tool use)
+    Default: us.anthropic.claude-sonnet-5-5
+
+  ChatbotDomainName:
+    Type: String
+    Default: helpshop.demo-connect.us
+    Description: Custom domain for the chatbot API. Also the OAuth callback host and PACT issuer.
+
+  HostedZoneId:
+    Type: String
+    Default: Z0779465JLQ9Q597U3NC
+    Description: Route53 hosted zone for demo-connect.us (cert validation and alias record)
 
   FrontendUrl:
     Type: String
@@ -74,10 +84,9 @@ Resources:
       Runtime: python3.11
       Environment:
         Variables:
-          OPENAI_API_KEY: !Ref OpenAIApiKey
-          UCP_BASE_URL: https://n5je6mqzsskozc32cqdfetl42q0augte.lambda-url.us-east-1.on.aws/
-          UCP_AGENT_PROFILE: https://gscfl7ajbg3tudkoygerso7grq0epohi.lambda-url.us-east-1.on.aws/agent-profile
-          CHATBOT_MODEL: gpt-3.5-turbo
+          UCP_BASE_URL: https://rice5kqmnc.execute-api.us-east-1.amazonaws.com/
+          UCP_AGENT_PROFILE: https://helpshop.demo-connect.us/agent-profile
+          CHATBOT_MODEL: !Ref ChatbotModel
           DYNAMODB_TABLE: !Ref ConversationSessionsTable
           LOG_LEVEL: INFO
           # Shopping Assistant Auth0
@@ -87,17 +96,26 @@ Resources:
           MERCHANT_AUTH0_CLIENT_ID: PX3u5zLgnC39WzYFnGU6Aval5V9xabGd
           MERCHANT_AUTH0_AUDIENCE: api://ucp.session.service
           MERCHANT_AUTH0_SCOPE: "openid profile email mock.ucp.shopping.checkout:manage mock.ucp.shopping.checkout:complete"
-          # Chatbot base URL (Lambda Function URL) - used for OAuth callback
-          CHATBOT_BASE_URL: https://gscfl7ajbg3tudkoygerso7grq0epohi.lambda-url.us-east-1.on.aws
+          # Chatbot base URL (API Gateway custom domain) - used for OAuth callback and PACT issuer
+          CHATBOT_BASE_URL: https://helpshop.demo-connect.us
           # Frontend URL for CORS and post-OAuth redirects
           FRONTEND_URL: !Ref FrontendUrl
-          # PACT personal-agent identity. Issuer is CHATBOT_BASE_URL (the Function URL).
+          # PACT personal-agent identity. Issuer is CHATBOT_BASE_URL (the custom domain).
           # Both values are SSM SecureStrings created by scripts/gen_pact_key.py --store.
           PACT_BRAND_CARD_URL: !Ref PactBrandCardUrl
           PACT_AUDIENCE: !Ref PactAudience
           PACT_KEY_SSM_PARAMETER: !Sub "${PactSsmPrefix}/private-jwk"
           PACT_SUB_SECRET_SSM_PARAMETER: !Sub "${PactSsmPrefix}/sub-secret"
       Policies:
+        # Bedrock: cross-region inference profiles invoke the model in several US regions,
+        # so allow the profile and the underlying foundation models.
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*"
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
         - DynamoDBCrudPolicy:
             TableName: !Ref ConversationSessionsTable
         # Read only the two PACT parameters. SecureStrings under the default aws/ssm key
@@ -108,23 +126,113 @@ Resources:
               Resource:
                 - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${PactSsmPrefix}/private-jwk"
                 - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${PactSsmPrefix}/sub-secret"
-      FunctionUrlConfig:
-        AuthType: NONE
-        Cors:
-          AllowOrigins:
-            - !Ref FrontendUrl
-            - "http://localhost:8000"
-          AllowMethods:
-            - "*"
-          AllowHeaders:
-            - "*"
-          AllowCredentials: true
-          MaxAge: 300
+      # No Function URL: the function is reachable only through the HTTP API below.
+      # There is deliberately no API Gateway authorizer. Shopper JWTs are validated in the app,
+      # and the merchant OAuth callback, /agent-profile and PACT issuer endpoints must be
+      # reachable anonymously.
+      # Explicit methods (not ANY) so API Gateway answers CORS preflight (OPTIONS) itself.
+      Events:
+        ProxyGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /{proxy+}
+            Method: GET
+        ProxyPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /{proxy+}
+            Method: POST
+        ProxyPut:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /{proxy+}
+            Method: PUT
+        ProxyDelete:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /{proxy+}
+            Method: DELETE
+        ProxyPatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /{proxy+}
+            Method: PATCH
+        RootGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ChatbotHttpApi
+            Path: /
+            Method: GET
+
+  ChatbotHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DisableExecuteApiEndpoint: true   # only the custom domain is reachable
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref FrontendUrl
+          - "http://localhost:8000"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - authorization
+          - content-type
+          - x-requested-with
+        AllowCredentials: true
+        MaxAge: 300
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 50
+        ThrottlingBurstLimit: 100
+
+  ChatbotCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref ChatbotDomainName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref ChatbotDomainName
+          HostedZoneId: !Ref HostedZoneId
+
+  ChatbotApiDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref ChatbotDomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ChatbotCertificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  ChatbotApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: ChatbotHttpApiApiGatewayDefaultStage
+    Properties:
+      DomainName: !Ref ChatbotApiDomain
+      ApiId: !Ref ChatbotHttpApi
+      Stage: $default
+
+  ChatbotDnsRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ChatbotDomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ChatbotApiDomain.RegionalDomainName
+        HostedZoneId: !GetAtt ChatbotApiDomain.RegionalHostedZoneId
 
 Outputs:
-  ChatbotFunctionUrl:
-    Description: Function URL for Chatbot API
-    Value: !GetAtt ChatbotFunctionUrl.FunctionUrl
+  ChatbotApiUrl:
+    Description: Public base URL for the Chatbot API (custom domain)
+    Value: !Sub "https://${ChatbotDomainName}"
 
   DynamoDBTable:
     Description: DynamoDB Table Name
